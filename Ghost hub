@@ -1,0 +1,146 @@
+-- GUI TRANSLATOR SCRIPT
+
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+
+local player = Players.LocalPlayer
+local PlayerGui = player:WaitForChild("PlayerGui")
+
+local enabled = true
+local SOURCE_LANG = "auto"
+local TARGET_LANG = "pt"
+local cache = {}
+
+-- =========================
+-- FUNÇÃO DE TRADUÇÃO
+-- =========================
+local function translate(text)
+	if not enabled then return text end
+	if not text or text == "" then return text end
+	if cache[text .. TARGET_LANG] then
+		return cache[text .. TARGET_LANG]
+	end
+
+	local ok, result = pcall(function()
+		local url =
+			"https://translate.googleapis.com/translate_a/single?client=gtx"
+			.. "&sl=" .. SOURCE_LANG
+			.. "&tl=" .. TARGET_LANG
+			.. "&dt=t&q=" .. HttpService:UrlEncode(text)
+
+		local res = game:HttpGet(url)
+		local data = HttpService:JSONDecode(res)
+		return data[1][1][1]
+	end)
+
+	if ok and result then
+		cache[text .. TARGET_LANG] = result
+		return result
+	end
+
+	return text
+end
+
+-- =========================
+-- PROCESSAR TEXTOS
+-- =========================
+local function process(obj)
+	if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+		if obj.Text and obj.Text ~= "" then
+			task.spawn(function()
+				obj.Text = translate(obj.Text)
+			end)
+		end
+	end
+end
+
+local function translateAll()
+	cache = {}
+	for _,v in ipairs(PlayerGui:GetDescendants()) do
+		process(v)
+	end
+end
+
+PlayerGui.DescendantAdded:Connect(function(obj)
+	task.wait(0.05)
+	process(obj)
+end)
+
+-- =========================
+-- GUI
+-- =========================
+local ScreenGui = Instance.new("ScreenGui", PlayerGui)
+ScreenGui.Name = "TranslatorGUI"
+ScreenGui.ResetOnSpawn = false
+
+local Frame = Instance.new("Frame", ScreenGui)
+Frame.Size = UDim2.new(0, 260, 0, 210)
+Frame.Position = UDim2.new(0.05, 0, 0.3, 0)
+Frame.BackgroundColor3 = Color3.fromRGB(20,20,20)
+Frame.BorderSizePixel = 0
+Frame.Active = true
+Frame.Draggable = true
+Instance.new("UICorner", Frame)
+
+local Title = Instance.new("TextLabel", Frame)
+Title.Size = UDim2.new(1,0,0,40)
+Title.BackgroundTransparency = 1
+Title.Text = "GUI TRANSLATOR"
+Title.Font = Enum.Font.Arcade
+Title.TextSize = 20
+Title.TextColor3 = Color3.fromRGB(0,255,140)
+
+-- BOTÃO ON/OFF
+local Toggle = Instance.new("TextButton", Frame)
+Toggle.Size = UDim2.new(0.9,0,0,35)
+Toggle.Position = UDim2.new(0.05,0,0,45)
+Toggle.Text = "TRADUÇÃO: ON"
+Toggle.Font = Enum.Font.Arcade
+Toggle.TextSize = 14
+Toggle.BackgroundColor3 = Color3.fromRGB(0,170,100)
+Toggle.TextColor3 = Color3.fromRGB(255,255,255)
+Instance.new("UICorner", Toggle)
+
+Toggle.MouseButton1Click:Connect(function()
+	enabled = not enabled
+	if enabled then
+		Toggle.Text = "TRADUÇÃO: ON"
+		Toggle.BackgroundColor3 = Color3.fromRGB(0,170,100)
+		translateAll()
+	else
+		Toggle.Text = "TRADUÇÃO: OFF"
+		Toggle.BackgroundColor3 = Color3.fromRGB(120,120,120)
+	end
+end)
+
+-- IDIOMAS
+local languages = {
+	["Português"] = "pt",
+	["English"] = "en",
+	["Español"] = "es",
+	["Français"] = "fr",
+	["Deutsch"] = "de"
+}
+
+local y = 90
+for name,code in pairs(languages) do
+	local btn = Instance.new("TextButton", Frame)
+	btn.Size = UDim2.new(0.9,0,0,28)
+	btn.Position = UDim2.new(0.05,0,0,y)
+	btn.Text = name
+	btn.Font = Enum.Font.Arcade
+	btn.TextSize = 13
+	btn.BackgroundColor3 = Color3.fromRGB(35,35,35)
+	btn.TextColor3 = Color3.fromRGB(255,255,255)
+	Instance.new("UICorner", btn)
+
+	btn.MouseButton1Click:Connect(function()
+		TARGET_LANG = code
+		translateAll()
+	end)
+
+	y = y + 32
+end
+
+-- Tradução inicial
+translateAll()
